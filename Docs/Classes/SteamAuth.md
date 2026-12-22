@@ -61,6 +61,8 @@ admits:
   but bypassable by well-forged tickets spoofing any SteamID.
 - `Legacy` (0) - **Very Low Safety.** Performs no ticket verification on its own, delegating access decisions
   entirely to plugins (via `SteamDenyEvent.ForceAllow`). This is the original pre-`SteamAuthMode` behaviour.
+  Useful if you plan on authenticating players in your own unique way with a custom plugin (e.g. a website
+  whitelist), or if you simply use the AuthAllow plugin, which then behaves like the `AllowAll` setting.
 - `AllowAll` (6) - **Zero Safety.** Disables all checks and allows anyone to connect, including clients without
   Steam at all.
 
@@ -68,14 +70,18 @@ admits:
 (public game details / an existing Community profile); the startup log warns about whichever is configured so
 the requirement isn't a surprise when players get rejected.
 
-**All of `RustOnly`, `RustOwners`, `SteamPaidAccounts`, `SteamAccounts` and `SteamAccountsUnverified` require a
-Steam-authenticated client**, i.e. a connection ticket actually issued by Steam - either a legacy/original Rust
-client authenticated through Steam under the real Rust AppID (`252490`), or `RustBuster`/another custom client
-that re-implements Steam auth and connects with a Spacewar (`480`) ticket. A client that doesn't talk to Steam
-at all has no ticket for `SteamTicketValidator`/`SteamAPITools` to parse, so none of these five modes can ever
-admit it. The only modes that work without any Steam-integrating client are `Legacy` (a plugin such as the
-classic AuthAllow uses `SteamDenyEvent.ForceAllow` to let everyone in) and `AllowAll` (lets everyone in without
-needing a plugin at all).
+`RustOnly`, `RustOwners`, `SteamPaidAccounts`, `SteamAccounts` and `SteamAccountsUnverified` specifically
+require a connection ticket actually issued by Steam - either a legacy/original Rust client authenticated
+through Steam under the real Rust AppID (`252490`), or `RustBuster`/another custom client that re-implements
+Steam auth and connects with a Spacewar (`480`) ticket (or the Rust AppID, for `RustOnly`). A cracked client
+using a Steam emulator has no genuine ticket, so these modes reject it (only `SteamAccountsUnverified` can be
+fooled by an emulator whose forged ticket passes its offline checks).
+
+`Legacy` and `AllowAll` don't require Steam at all. `AllowAll` returns `true` from
+`SteamTicketValidator.Evaluate` without even looking at the ticket, so cracked clients using a Steam emulator
+(e.g. the original client files) get in just like Steam/RustBuster clients - this is the mode for a cracked
+server. `Legacy` leaves the decision to a plugin (e.g. the classic AuthAllow uses `SteamDenyEvent.ForceAllow`),
+which can likewise admit any client, cracked ones included.
 
 `RustOnly` is not limited to the legacy/original Rust client either: `RustBuster` (or another custom client)
 works with it too, as long as it's configured to authenticate under the **Rust** AppID (`252490`) rather than

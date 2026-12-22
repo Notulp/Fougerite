@@ -52,8 +52,8 @@ Core behavior toggles and gameplay-affecting settings.
 | `SteamPaidAccounts` | **High Safety** | Allows Spacewar players whose ticket is verified through the Steam Web API and whose Steam account is not limited (i.e. has spent at least 5 USD on Steam). Rust ownership is **not** required - this keeps out freshly-made alt accounts without requiring the player to own Rust. Private profiles are fine, but the player must have set up a Steam Community profile at least once. **Requires** a Steam-authenticated client (legacy Rust or a RustBuster/custom client issuing a Spacewar ticket). |
 | `SteamAccounts` | **Medium Safety** | Verifies via the Web API that the Spacewar ticket belongs to a legitimate Steam account, but does not require Rust ownership or a non-limited account. **This is the most recommended setting to use with RustBuster.** **Requires** a Steam-authenticated client (legacy Rust or a RustBuster/custom client issuing a Spacewar ticket). |
 | `SteamAccountsUnverified` | **Low Safety** | Performs basic offline checks to filter out sloppy emulators; bypassable by well-forged tickets spoofing any SteamID. **Requires** a Steam-authenticated client (legacy Rust or a RustBuster/custom client issuing a Spacewar ticket) - a non-Steam client still has no ticket to check. |
-| `Legacy` | **Very Low Safety** | Performs no ticket verification on its own, delegating access decisions entirely to plugins (e.g. the old AuthAllow plugin via `SteamDenyEvent.ForceAllow`). **No Steam-integrating client required** - a plugin like AuthAllow can let everyone in regardless of Steam status. |
-| `AllowAll` | **Zero Safety** | Disables all checks and allows anyone to connect, including clients without Steam. **No Steam-integrating client or plugin required.** |
+| `Legacy` | **Very Low Safety** | Performs no ticket verification on its own, delegating access decisions entirely to plugins (e.g. the old AuthAllow plugin via `SteamDenyEvent.ForceAllow`). Without such a plugin, connections rejected by native Steam auth stay rejected; with one, the plugin can let in any client, including cracked/emulated ones. **Useful if you plan on authenticating players in your own unique way** with a custom plugin (e.g. a website whitelist), or if you simply use the AuthAllow plugin, which then behaves like the `AllowAll` setting. |
+| `AllowAll` | **Zero Safety** | Disables all checks and allows anyone to connect. No Steam is required at all: cracked clients (e.g. the original client files using a Steam emulator) are let in, as are Steam/RustBuster clients. Use this for a cracked server. |
 
 `RustOwners` and `SteamPaidAccounts` have their own profile requirement (public game details, and a
 Steam Community profile having existed at least once) - the startup log prints a warning about this for
@@ -61,9 +61,8 @@ whichever of the two is active, so server owners aren't surprised by rejected pl
 a plugin can still deny a player through `On_SteamDeny`, but it can never let in a connection the configured
 mode already rejected.
 
-**Important - every mode above `Legacy` requires a Steam-aware client.** `RustOnly`, `RustOwners`,
-`SteamPaidAccounts`, `SteamAccounts` and `SteamAccountsUnverified` all depend on a connection ticket that was
-actually produced by Steam, which in practice means the player is joining with either:
+`RustOnly`, `RustOwners`, `SteamPaidAccounts`, `SteamAccounts` and `SteamAccountsUnverified` depend on a
+connection ticket that was actually produced by Steam, which in practice means the player is joining with either:
 - a legacy/original Rust client authenticated through Steam with the real Rust app ID (`252490`), or
 - a client like **RustBuster** (or another custom client that re-implements Steam authentication) issuing a
   Spacewar (`480`) app ticket - or, if RustBuster/the custom client is configured to authenticate under the
@@ -75,14 +74,17 @@ account actually owns Rust; native Steam auth can't tell RustBuster apart from t
 authenticates under the real Rust AppID. It's only when RustBuster is left on the Spacewar AppID (its default,
 free-to-use mode) that `RustOnly` rejects it, since that ticket doesn't belong to the Rust AppID at all.
 
-A bare/offline client that doesn't talk to Steam at all has no ticket for these modes to check, so it will
-always be rejected by `RustOnly` through `SteamAccountsUnverified` - there is no configuration that makes them
-accept a non-Steam client. If you are **not** running RustBuster or another Steam-integrating client and don't
-want to require one, the only options that work are:
-- `Legacy` - performs no ticket verification itself, so a plugin (e.g. the classic **AuthAllow** plugin) can
-  call `SteamDenyEvent.ForceAllow` to let every connecting player in regardless of Steam status.
-- `AllowAll` - skips all ticket checks server-side and lets anyone connect, Steam or not, without needing any
-  plugin at all.
+A cracked client (one using a Steam emulator instead of real Steam) has no genuine ticket for these modes to
+verify, so it is always rejected by `RustOnly` through `SteamAccountsUnverified` (`SteamAccountsUnverified`
+only lets through emulators whose forged ticket passes its offline checks).
+
+**`Legacy` and `AllowAll` are the only modes that can admit cracked clients, and no Steam is required for them:**
+- `AllowAll` - performs no check of any kind, so everyone gets in: cracked/emulated clients (such as the
+  original client files) as well as Steam and RustBuster clients. This is the setting for a cracked server.
+- `Legacy` - performs no ticket verification itself and leaves the decision to a plugin (e.g. the classic
+  **AuthAllow** plugin), which can call `SteamDenyEvent.ForceAllow` to admit any client, cracked ones included.
+  Use this if you plan on authenticating players in your own unique way with a custom plugin (e.g. a website
+  whitelist), or just install AuthAllow, which makes `Legacy` behave like `AllowAll`.
 
 #### `TrustedSteamIDs`: whitelisting specific players for `RustOwners`/`SteamPaidAccounts`
 `RustOwners` and `SteamPaidAccounts` can reject a perfectly legitimate player simply because their Steam
